@@ -15,7 +15,7 @@ xcrun simctl status_bar "$DEVICE_ID" override --time 9:41 --batteryState charged
 DATA_DIR=$(xcrun simctl get_app_container "$DEVICE_ID" live.crimewatch.app data)
 RESULT="$DATA_DIR/tmp/crimewatch-ci-storage-result"
 rm -f "$RESULT"
-xcrun simctl launch "$DEVICE_ID" live.crimewatch.app --member-self-test
+SIMCTL_CHILD_CRIMEWATCH_CI_SMOKE=1 xcrun simctl launch "$DEVICE_ID" live.crimewatch.app --member-self-test
 for attempt in $(seq 1 30); do
   [ ! -f "$RESULT" ] || break
   sleep 2
@@ -27,7 +27,7 @@ if [ ! -f "$RESULT" ]; then
   exit 1
 fi
 if [ "$(cat "$RESULT")" != PASS ]; then
-  echo "CrimeWatch secure storage smoke reported a failure" >&2
+  echo "CrimeWatch secure storage smoke reported: $(cat "$RESULT")" >&2
   exit 1
 fi
 echo "CrimeWatch secure storage smoke PASS"
