@@ -160,6 +160,18 @@ private func memberStorageSmoke() {
  var read=query;read[kSecReturnData as String]=true;read[kSecMatchLimit as String]=kSecMatchLimitOne
  var item:CFTypeRef?;let loaded=SecItemCopyMatching(read as CFDictionary,&item)
  let removed=SecItemDelete(query as CFDictionary)
- if created==errSecSuccess && loaded==errSecSuccess && (item as? Data)==value && removed==errSecSuccess {NSLog("CrimeWatch secure storage smoke PASS")} else {NSLog("CrimeWatch secure storage smoke FAIL %d %d %d",created,loaded,removed)}
+ let passed = created == errSecSuccess && loaded == errSecSuccess && (item as? Data) == value && removed == errSecSuccess
+ if passed {
+     NSLog("CrimeWatch secure storage smoke PASS")
+ } else {
+     NSLog("CrimeWatch secure storage smoke FAIL %d %d %d",created,loaded,removed)
+ }
+ // CI reads a fresh simulator-only marker; release builds never compile this code.
+ let marker = FileManager.default.temporaryDirectory.appendingPathComponent("crimewatch-ci-storage-result")
+ do {
+     try (passed ? "PASS" : "FAIL").write(to: marker, atomically: true, encoding: .utf8)
+ } catch {
+     NSLog("CrimeWatch secure storage smoke could not write result")
+ }
 }
 #endif
