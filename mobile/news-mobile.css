@@ -1,0 +1,27 @@
+*{box-sizing:border-box}
+.cw-news-main{max-width:840px;margin:auto;padding:0 clamp(14px,4vw,30px)}
+.cw-news-hero{padding:22px 0 16px}.cw-news-hero h1{margin:4px 0 5px;font-size:clamp(2.2rem,10vw,3.9rem);line-height:1.03;letter-spacing:-.065em}
+.cw-news-hero>p:not(.cw-kicker){margin:0;color:var(--cw-muted);line-height:1.5}
+.cw-kicker{margin:0;color:#2f7259;font-size:.72rem;font-weight:850;letter-spacing:.13em}
+.cw-news-segments{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;justify-content:stretch;border:0;padding:4px;background:#e5ece4;border-radius:14px;margin:0 0 20px}
+.cw-news-segments>a{color:#304f43;min-height:44px;display:grid;place-items:center;text-decoration:none;text-align:center;font-size:.92rem;font-weight:700;border-radius:10px}
+.cw-news-segments>a[aria-current=page]{background:#fff;color:#143f30;box-shadow:0 1px 4px #142e211d}
+.cw-news-tools{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:8px}
+.cw-news-tools h2{font-size:1.38rem;margin:0;letter-spacing:-.033em}.cw-news-tools button,.cw-news-counties button,.cw-story-back{font:inherit;font-size:.84rem;font-weight:730;color:#225d46;border:1px solid var(--cw-line);border-radius:11px;background:#fff;min-height:44px;padding:5px 12px}
+.cw-news-counties{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}.cw-news-counties button[aria-pressed=true]{color:#fff;background:#185741;border-color:#185741}
+.cw-news-status{background:#fff;border:1px solid var(--cw-line);border-radius:15px;padding:18px;line-height:1.5;color:var(--cw-muted)}
+.cw-news-list{display:grid;gap:13px}.cw-story-card{background:white;border:1px solid var(--cw-line);border-radius:17px;overflow:hidden;position:relative}
+.cw-story-lead{box-shadow:0 7px 18px #1339290a}.cw-story-lead .cw-story-card-body{padding:17px}.cw-story-card-body{padding:14px}
+.cw-story-card h3{font-size:1.13rem;line-height:1.24;margin:7px 0;letter-spacing:-.025em}.cw-story-lead h3{font-size:1.45rem}.cw-story-card a{color:var(--cw-ink);text-decoration:none}
+.cw-story-card a::after{content:"";position:absolute;inset:0}.cw-story-card:focus-within{outline:3px solid #398666;outline-offset:2px}
+.cw-story-meta{display:flex;gap:10px;align-items:center;justify-content:space-between;color:var(--cw-muted);font-size:.75rem;margin:0}.cw-story-meta span{background:#e1efe6;color:#204f3c;border-radius:7px;font-weight:760;padding:4px 7px}
+.cw-story-preview{color:#435c51;line-height:1.48;margin:8px 0 12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.cw-story-action,.cw-story-source{font-size:.83rem;font-weight:730;color:#2c674f}
+.cw-story-photo{margin:0;background:#ebf0eb}.cw-story-photo img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;color:#335547;font-size:.85rem}.cw-story-photo:not(:has(img[src])){display:none}
+.cw-story-photo figcaption{padding:7px 8px;color:var(--cw-muted);font-size:.76rem;background:var(--cw-surface)}
+.cw-news-article .cw-story-back{margin:0 0 16px}.cw-news-article h2{margin:8px 0 14px;font-size:clamp(1.8rem,7vw,2.9rem);line-height:1.12;letter-spacing:-.04em}.cw-news-article .cw-story-photo{border-radius:13px;overflow:hidden}.cw-story-copy{line-height:1.65;white-space:pre-line;color:var(--cw-ink)}
+.cw-legislation .cw-news-hero{padding-bottom:18px}.cw-legislation .cw-leg-panel{background:#fff;border:1px solid var(--cw-line);border-radius:16px;padding:16px;margin-bottom:13px}
+.cw-legislation .cw-leg-panel h2{font-size:1.25rem;margin:0 0 8px}.cw-legislation .cw-leg-panel p{margin:0 0 13px;color:var(--cw-muted);line-height:1.5}
+.cw-legislation form{display:grid;gap:8px}.cw-legislation form label{font-size:.84rem;font-weight:710}.cw-legislation form input,.cw-legislation form select,.cw-legislation form button{box-sizing:border-box;width:100%;min-height:46px;border:1px solid var(--cw-line);border-radius:10px;padding:9px;font:inherit;color:var(--cw-ink);background:#fff}.cw-legislation form button{background:#185741;color:white;font-weight:760;margin-top:4px}
+.cw-legislation .cw-leg-links{display:grid}.cw-legislation .cw-leg-links a{padding:13px 5px;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:9px;border-top:1px solid var(--cw-line);color:#215b44;text-decoration:none;font-weight:710}
+.cw-legislation form #bill-error,.cw-legislation #reference-error{color:#9c2d2d;margin:0;font-size:.83rem}.cw-legislation #reference-error:empty,.cw-legislation form #bill-error:empty{display:none}
+@media(min-width:690px){.cw-news-list{grid-template-columns:1fr 1fr}.cw-story-lead{grid-column:1/-1}}

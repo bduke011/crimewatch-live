@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>News · CrimeWatch</title><link rel="stylesheet" href="member-mobile.css"><link rel="stylesheet" href="news-mobile.css"><script src="mobile.js"></script><script type="module" src="news.js"></script></head>
+<body class="member-mobile cw-native-news">
+<header class="cw-app-header"><a href="index.html" class="cw-brand"><span class="cw-brand-mark" aria-hidden="true">◎</span><span>CrimeWatch</span></a><span class="cw-header-label">EAST TEXAS</span></header>
+<main class="cw-news-main" id="main">
+<section class="cw-news-hero"><p class="cw-kicker">THE CRIMEWATCH NEWS DESK</p><h1>News</h1><p>Local reporting, public notices, and Texas updates.</p></section>
+<nav class="cw-news-segments" aria-label="News editions"><a href="news.html" data-edition="local" aria-current="page">Local</a><a href="news.html?edition=texas" data-edition="texas">Texas</a><a href="texas-legislation.html">Legislation</a></nav>
+<section class="cw-news-edition" id="edition"><div class="cw-news-tools"><h2 id="edition-title">Latest local news</h2><button id="refresh-news" type="button">Refresh</button></div>
+<div id="county-filter" class="cw-news-counties" aria-label="Local coverage"><button data-county="" aria-pressed="true">All local</button><button data-county="polk" aria-pressed="false">Polk</button><button data-county="san-jacinto" aria-pressed="false">San Jacinto</button></div>
+<p id="news-status" class="cw-news-status" role="status">Loading stories…</p><div id="story-list" class="cw-news-list"></div>
+</section>
+<section id="article" class="cw-news-article" hidden></section>
+</main>
+</body></html>
