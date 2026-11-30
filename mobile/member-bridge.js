@@ -1,3 +1,4 @@
+import {Browser} from '@capacitor/browser';
 import {Capacitor,CapacitorHttp,registerPlugin} from '@capacitor/core';
 import {Geolocation} from '@capacitor/geolocation';
 import {PushNotifications} from '@capacitor/push-notifications';
@@ -5,6 +6,17 @@ import {Preferences} from '@capacitor/preferences';
 const Secure=registerPlugin('CrimeWatchSession'),base='https://crimewatch.live/local/';let token='',pushToken='';
 const ready=Secure.get().then(r=>token=r.value||'');window.CW_NATIVE=true;window.CWReady=ready;window.CWHasSession=()=>!!token;
 window.CWStoreSession=async value=>{await Secure.set({value});token=value;};window.CWClearSession=async()=>{await Secure.remove();token='';};
+// Official references and member news open in an isolated browser, with no app session token.
+window.CWOpenNewsReference=async value=>{
+ const url=new URL(value);
+ const allowed=new Map([
+  ['https://crimewatch.live',new Set(['/local/news.php'])],
+  ['https://capitol.texas.gov',new Set(['/BillLookup/History.aspx','/reports/Report.aspx','/Search/BillSearch.aspx','/Reports/General.aspx','/Resources/FollowABill.aspx'])],
+  ['https://statutes.capitol.texas.gov',new Set(['/'])]
+ ]);
+ if(url.username||url.password||!allowed.get(url.origin)?.has(url.pathname))throw new Error('Unexpected news reference');
+ await Browser.open({url:url.href});
+};
 const originalFetch=window.fetch.bind(window);
 window.fetch=async(input,options={})=>{await ready;const url=new URL(String(input),location.href);if(!url.pathname.endsWith('.php'))return originalFetch(input,options);if(!(url.protocol===location.protocol&&url.host===location.host)&&url.origin!=='https://crimewatch.live')throw Error('Unexpected API destination');const name=url.pathname.split('/').pop();if(!['api.php','jail-api.php','jail-photo.php','ads-api.php','ads-image.php','account-api.php','reader-auth-api.php','member-api.php','analytics-api.php','area-api.php','liberty-bookings-api.php','angelina-bookings-api.php'].includes(name))throw Error('This action is available on the website.');let target=base+name+url.search;if(name==='account-api.php'&&url.searchParams.get('action')==='session')target=base+'member-api.php?action=session';const headers={Origin:'https://crimewatch.live',...Object.fromEntries(new Headers(options.headers||{}))};if(token)headers.Authorization='Bearer '+token;if(options.signal?.aborted)throw new DOMException('Aborted','AbortError');const response=await CapacitorHttp.request({url:target,method:options.method||'GET',headers,data:options.body?JSON.parse(options.body):undefined,responseType:'json',connectTimeout:15000,readTimeout:30000});if(options.signal?.aborted)throw new DOMException('Aborted','AbortError');return new Response(JSON.stringify(response.data),{status:response.status,headers:{'Content-Type':'application/json'}});};
 window.CWGetCurrentPosition=(success,failure,options)=>Geolocation.getCurrentPosition(options).then(success).catch(e=>failure({code:/denied|permission|0003|0009/i.test(String(e))?1:2}));
