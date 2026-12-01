@@ -37,10 +37,10 @@ with TemporaryDirectory() as sandbox:
     # Substitutes only the projection boundary; the official News Desk schema and live route are separate verification.
     (web/'newsdesk-lib.php').write_text("""<?php
     function nd_store($dir,$callback){return $callback(json_decode(file_get_contents($dir.'/approved-fixture.json'),true));}
-    function nd_reader_rows($store,$county){return array_values(array_filter($store,fn($s)=>$s['status']==='published'&&$s['county']===$county));}
+    function nd_reader_rows($store,$county){$out=[];foreach($store['stories'] as $s){if($s['status']!=='published'||$s['county']!==$county)continue;$out[]=$s['publication']+['county'=>$s['county'],'source'=>'Fixture agency'];}return $out;}
     """)
     (data/'config.json').write_text(json.dumps({'secret':'isolated-fixture-secret'}))
-    (data/'approved-fixture.json').write_text(json.dumps(stories))
+    (data/'approved-fixture.json').write_text(json.dumps({'stories':{s['revision']:{**s, 'publication':{'title':s['title'],'summary':s['summary'],'at':s['at'], **({'photo':s['photo']} if 'photo' in s else {})}} for s in stories}}))
     env={**os.environ,'CW_ADS_DIR':str(data),'CW_ADS_TEST':'1'}
     subprocess.run(php+['-r','require $argv[1]; cw_member_db();',str(web/'member-lib.php')],env=env,check=True,capture_output=True)
     dbpath=data/'advertising.sqlite'
