@@ -47,7 +47,8 @@ with TemporaryDirectory() as sandbox:
     token1='d'*64;token2='e'*64
     conn=sqlite3.connect(dbpath)
     for number,county,token in [(1,'polk',token1),(2,'san-jacinto',token2)]:
-        conn.execute('insert into readers(id,email,area,created_at,verified_at) values(?,?,?,?,?)',(number,f'reader{number}@example.test',county,recent(-50),recent(-40)))
+        name='Billy Duke' if number==1 else 'reader2@example.test'
+        conn.execute('insert into readers(id,email,name,area,created_at,verified_at) values(?,?,?,?,?,?)',(number,f'reader{number}@example.test',name,county,recent(-50),recent(-40)))
         conn.execute('insert into member_tokens values(?,?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),number,int(time.time())+3600,int(time.time())))
     conn.commit();conn.close()
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
@@ -79,6 +80,7 @@ with TemporaryDirectory() as sandbox:
         first,second=client(token1),client(token2)
         code,headers,body=request(first)
         assert code==200 and 'Polk council fixture' in body and 'San Jacinto fixture' not in body
+        assert 'Prepared for Billy' in body and 'Billy Duke' not in body and 'reader1@example.test' not in body
         assert 'Lead story' in body and 'Texas fixture' in body and 'Texas Legislation' in body
         assert 'Future fixture' not in body and '&lt;script&gt;alert(1)&lt;/script&gt;' in body and '<script>alert(1)</script>' not in body
         assert 'no-store' in headers['Cache-Control'] and 'noindex' in headers['X-Robots-Tag']
@@ -96,8 +98,10 @@ with TemporaryDirectory() as sandbox:
         assert 'San Jacinto fixture' in body and 'Polk council fixture' not in body and 'id="section-texas"' not in body
         _,_,body=request(second)
         assert 'id="section-texas"' in body and 'id="section-devotional"' not in body
+        assert 'Prepared for' not in body and 'reader2@example.test' not in body and 'Billy' not in body
         code,_,body=request(first,'/daily-edition.php?story='+'a'*64)
         assert code==200 and 'Original editorial story.' in body and 'https://example.test/original?a=one&amp;b=two' in body
+        assert 'Prepared for' not in body
         assert 'news-photo.php?story='+'a'*64 in body and 'Fixture photographer' in body
         code,_,body=request(first,'/daily-edition.php?story='+'b'*64)
         assert code==200 and 'Open original source' not in body
