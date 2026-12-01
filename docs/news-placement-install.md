@@ -4,13 +4,13 @@ This adds an owner-only placement board for existing ads and a separate website 
 
 ## Install and connect after reviewing the live baseline
 
-Keep the six new `community-ui/news-placement*` and `community-ui/news-editor-placements.php` files together with the live site's existing member and ads libraries. Add a link inside the existing owner-only News Desk:
+Keep the `community-ui/news-placement*` and `community-ui/news-editor-placements.php` files together with the live site's existing member and ads libraries. Add a link inside the existing owner-only News Desk:
 
 ```html
 <a href="news-editor-placements.php">Manage News ad placements</a>
 ```
 
-In the **website only** signed-in News route, load the stylesheet and reader script and wrap the actual news list with these targets. Bind the real active edition after escaping. Put the inline target after the lead or the first few story cards, never inside a story or before an editorial heading. Leave it out when there is no gap between stories.
+In the **website only** signed-in News route, permit same-origin script, connections and images in that route’s CSP without relaxing other controls, load the stylesheet and reader script and wrap the actual news list with these targets. Bind the real active edition after escaping. Put the inline target after the lead or the first few story cards, never inside a story or before an editorial heading. Leave it out when there is no gap between stories.
 
 ```html
 <link rel="stylesheet" href="news-placement.css">
