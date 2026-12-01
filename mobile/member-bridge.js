@@ -1,4 +1,3 @@
-import {Browser} from '@capacitor/browser';
 import {Capacitor,CapacitorHttp,registerPlugin} from '@capacitor/core';
 import {Geolocation} from '@capacitor/geolocation';
 import {PushNotifications} from '@capacitor/push-notifications';
@@ -6,7 +5,13 @@ import {Preferences} from '@capacitor/preferences';
 const Secure=registerPlugin('CrimeWatchSession'),base='https://crimewatch.live/local/';let token='',pushToken='';
 const ready=Secure.get().then(r=>token=r.value||'');window.CW_NATIVE=true;window.CWReady=ready;window.CWHasSession=()=>!!token;
 window.CWStoreSession=async value=>{await Secure.set({value});token=value;};window.CWClearSession=async()=>{await Secure.remove();token='';};
-// Official references open in an iOS in-app sheet, with no app session token.
+// Source links launch the system browser; never pass the member session.
+window.CWOpenOriginalSource=async value=>{
+ const url=new URL(value);
+ if(url.protocol!=='https:'||url.username||url.password)throw Error('Unexpected source URL');
+ await Secure.openExternal({url:url.href});
+};
+// Retain the existing official-reference allowlist before opening externally.
 window.CWOpenNewsReference=async value=>{
  const url=new URL(value);
  const allowed=new Map([
@@ -14,7 +19,7 @@ window.CWOpenNewsReference=async value=>{
   ['https://statutes.capitol.texas.gov',new Set(['/'])]
  ]);
  if(url.username||url.password||!allowed.get(url.origin)?.has(url.pathname))throw new Error('Unexpected news reference');
- await Browser.open({url:url.href});
+ await window.CWOpenOriginalSource(url.href);
 };
 const originalFetch=window.fetch.bind(window);
 window.fetch=async(input,options={})=>{await ready;const url=new URL(String(input),location.href);if(!url.pathname.endsWith('.php'))return originalFetch(input,options);if(!(url.protocol===location.protocol&&url.host===location.host)&&url.origin!=='https://crimewatch.live')throw Error('Unexpected API destination');const name=url.pathname.split('/').pop();if(!['api.php','jail-api.php','jail-photo.php','ads-api.php','ads-image.php','account-api.php','reader-auth-api.php','member-api.php','member-news-api.php','analytics-api.php','area-api.php','liberty-bookings-api.php','angelina-bookings-api.php'].includes(name))throw Error('This action is available on the website.');let target=base+name+url.search;if(name==='account-api.php'&&url.searchParams.get('action')==='session')target=base+'member-api.php?action=session';const headers={Origin:'https://crimewatch.live',...Object.fromEntries(new Headers(options.headers||{}))};if(token)headers.Authorization='Bearer '+token;if(options.signal?.aborted)throw new DOMException('Aborted','AbortError');const response=await CapacitorHttp.request({url:target,method:options.method||'GET',headers,data:options.body?JSON.parse(options.body):undefined,responseType:'json',connectTimeout:15000,readTimeout:30000});if(options.signal?.aborted)throw new DOMException('Aborted','AbortError');return new Response(JSON.stringify(response.data),{status:response.status,headers:{'Content-Type':'application/json'}});};

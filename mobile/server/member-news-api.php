@@ -15,12 +15,32 @@ $county=$_GET['county']??'';
 if (!in_array($county,['','polk','san-jacinto','texas'],true)) {
     cw_json(['error'=>'Unknown coverage area.'],400);
 }
+function cw_news_source_url($value): ?string {
+    if (!is_string($value) || !filter_var($value,FILTER_VALIDATE_URL)) return null;
+    $parts=parse_url($value);
+    return is_array($parts) && strtolower($parts['scheme']??'')==='https'
+        && !empty($parts['host']) && !isset($parts['user']) && !isset($parts['pass']) ? $value : null;
+}
 try {
     $rows=nd_store(cw_config()['dir'],static function(array $store) use($county): array {
-        if ($county !== '') return nd_reader_rows($store,$county);
-        $rows=array_merge(nd_reader_rows($store,'polk'),nd_reader_rows($store,'san-jacinto'));
-        usort($rows,static fn(array $a,array $b): int => strcmp($b['at'],$a['at']));
-        return array_slice($rows,0,80);
+        $rows=$county !== '' ? nd_reader_rows($store,$county)
+            : array_merge(nd_reader_rows($store,'polk'),nd_reader_rows($store,'san-jacinto'));
+        if ($county === '') {
+            usort($rows,static fn(array $a,array $b): int => strcmp($b['at'],$a['at']));
+            $rows=array_slice($rows,0,80);
+        }
+        $sources=[];
+        foreach ($store['stories']??[] as $story) {
+            if (!is_array($story) || ($story['status']??'')!=='published') continue;
+            $revision=$story['revision']??null;
+            if (is_string($revision)) $sources[$revision]=cw_news_source_url($story['source_url']??null);
+        }
+        foreach ($rows as &$row) {
+            $row['app_source_url']=cw_news_source_url($row['source_url']??null)
+                ?? ($sources[$row['revision']??'']??null);
+        }
+        unset($row);
+        return $rows;
     });
     $stories=[];
     foreach ($rows as $r) {
@@ -30,7 +50,7 @@ try {
         $stories[]=[
             'id'=>$id, 'county'=>$r['county'], 'title'=>$r['title'],
             'summary'=>$r['summary'], 'publishedAt'=>$r['at'],
-            'issuedAt'=>$r['issued_at'], 'source'=>$r['source'],
+            'issuedAt'=>$r['issued_at'], 'source'=>$r['source'], 'sourceUrl'=>$r['app_source_url'],
             'photo'=>is_array($photo) ? [
                 'alt'=>(string)($photo['alt']??''), 'credit'=>(string)($photo['credit']??''),
                 'caption'=>(string)($photo['caption']??'')
