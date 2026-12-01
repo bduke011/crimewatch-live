@@ -1,1 +1,80 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080e18"><title>Local Bookings — CrimeWatch</title><meta name="description" content="Who was booked into the Polk County Jail yesterday, with charges, arresting agency and booking photos. Updated daily from the sheriff's published reports."><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="jail.css?v=3"><link rel="stylesheet" href="site.css?v=20260921-court-visible"><script defer src="daily.js?v=20260921-court-visible"></script><script defer src="local.js?v=20260920"></script></head><body><a class="skip" href="#records">Skip to bookings</a><header class="site-header"><a class="brand" href="./">⌖ CRIMEWATCH</a><nav aria-label="Main navigation"><a class="active" href="./">Local bookings</a><a href="research.html">Court records</a><a href="roster.html">Current roster</a><a href="jail.html">Booking archive</a><a href="incidents.html">Incident map</a><a href="fbi.html">FBI crime data</a></nav></header><main><section class="local-setup" aria-label="Your local edition"><div><span class="eyebrow">YOUR LOCAL EDITION</span><strong>Polk County, Texas</strong><small>Bookings and roster coverage · More counties as sources are connected</small></div><label>MY VIEW<select id="audience"><option value="community">Community</option><option value="bondsman">Bondsman</option></select></label></section><section class="hero"><div><span class="eyebrow">YOUR COMMUNITY / DAILY BOOKINGS</span><h1 id="headline">Loading…</h1><p id="subhead">Start with recent bookings. Search the roster. Explore the public record.</p></div><div class="archive-card"><span>BOOKED</span><strong id="dayCount">—</strong><small id="dayNote"></small><small id="checkedAt"></small></div></section><form class="roster-search filters" action="roster.html"><label class="search">SEARCH THE CURRENT JAIL ROSTER<input name="q" type="search" maxlength="200" placeholder="Search a name, charge, agency or town…"></label><button class="primary" type="submit">Search roster →</button></form><div class="quick-links"><a href="roster.html">Current jail roster ↗</a><a href="jail.html">Search booking history ↗</a><a href="research.html">Search court records ↗</a></div><div id="agentWelcome" class="agent-welcome" hidden><strong>Your bondsman workspace</strong><span>Find a booking, review the listed bond, then open person research from the person’s record.</span></div><div class="day-nav"><a id="prevDay" href="#">← Previous day</a><label class="pick">JUMP TO DATE <input id="datePick" type="date"></label><a id="nextDay" href="#">Next day →</a></div><div class="context"><strong>A booking is not a conviction.</strong> Everyone listed is presumed innocent. Charges are as recorded at booking and may be reduced, dismissed or never filed. The sheriff's report for a given day is usually published the following morning.</div><div class="day-presets" role="group" aria-label="Booking dates"><button id="yesterdayButton">Yesterday’s bookings</button><button id="todayButton">Today</button><button id="latestButton">Latest available day</button></div><p id="coverageStatus" role="status" class="coverage-status"></p><div id="notice" role="status" hidden></div><section id="records" aria-label="Published bookings"><div class="results-heading"><h2>Published bookings</h2><span id="bookingRange"></span></div><div id="cards" class="cards roster"></div><div id="empty" hidden></div></section><div class="quick-links"><a href="incidents.html">Explore incident map ↗</a><a href="fbi.html">FBI crime data ↗</a></div><details class="data-notes"><summary>About this report</summary><p>Each day's list comes from the Polk County Sheriff's Office booking report published through Polk County Today, matched to the sheriff's online inmate roster for booking photos. People who bond out before the roster is read may appear without a photo.</p><p>Names, ages, charges and agencies are transcribed from the published report and may contain errors. If you were the subject of a record and your charges were dismissed, you were acquitted, or the record was expunged or resulted in deferred adjudication, email <a href="mailto:editor@crimewatch.live">editor@crimewatch.live</a> with the name and booking date and the record and photo will be removed at no charge.</p></details><footer>CrimeWatch · Independent public-record archive <span>Emergency? Call 911.</span></footer></main><dialog id="detail" aria-labelledby="detailTitle"><div class="dialog-head"><span class="eyebrow">BOOKING RECORD / POLK COUNTY JAIL</span><button id="close" aria-label="Close record">✕</button></div><div id="detailBody"></div><div class="detail-nav"><button id="prevRecord">← Previous</button><button id="nextRecord">Next →</button></div></dialog></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1713">
+<meta name="description" content="CrimeWatch Live brings local news, reported incidents, booking updates, and Texas legislative coverage together for East Texas readers.">
+<title>CrimeWatch Live | Local news. A clearer picture.</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/landing.css?v=1">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="wrap header-inner">
+  <a class="brand" href="/" aria-label="CrimeWatch Live home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M24 8a12 12 0 1 0 0 16M16 8v16M8 16h16" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/></svg><span>CRIMEWATCH<span class="brand-live">LIVE</span></span></a>
+  <nav aria-label="Main"><a href="#coverage">Coverage</a><a href="#membership">Membership</a><a href="#advertise">Advertise</a></nav>
+  <a class="button button-outline" href="/local/account.php">Log in<span aria-hidden="true"> ↗</span></a>
+ </div>
+</header>
+<main id="main">
+ <section class="hero wrap">
+  <div class="hero-copy">
+   <p class="label"><span class="status-dot"></span> INDEPENDENT EAST TEXAS COVERAGE</p>
+   <h1>See what’s happening <em>close to home.</em></h1>
+   <p class="intro">Explore reported incidents on an interactive map, read local news and sheriff announcements, and keep up with Texas bills that could affect your community.</p>
+   <div class="actions"><a class="button button-primary" href="#membership">See membership <span aria-hidden="true">↓</span></a><a class="button button-outline" href="/local/">Open member map <span aria-hidden="true">↗</span></a></div>
+   <p class="micro">Coverage varies by county, agency and date.</p>
+  </div>
+  <figure class="demo">
+   <div class="demo-bar"><span>REPORTED ACTIVITY</span><small>INTERACTIVE PREVIEW</small></div>
+   <div class="demo-map">
+    <svg viewBox="0 0 595 318" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+     <defs><pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M 28 0 L 0 0 0 28" fill="none" stroke="#304137" stroke-width=".7"/></pattern></defs>
+     <rect width="595" height="318" fill="#182a23"/><rect width="595" height="318" fill="url(#grid)"/>
+     <path fill="#20372c" d="M0 30 125 3l70 59L139 143 22 118ZM317 20l142-20 89 45-29 67-153 22ZM444 207l151-62v173H395l-20-58ZM0 214l104-29 60 80-21 53H0Z"/>
+     <path d="M103-14c40 44-46 83 17 104s43 76 89 82 79 13 90 57-19 72 63 103" fill="none" stroke="#2b5960" stroke-width="18"/>
+     <path d="M-10 155 123 151l65-39 103 17 83 42 161-52 73 12M201-10l40 99 4 88 93 58 93 8 179 69M354-12l32 77 42 91-20 67 15 105" fill="none" stroke="#9c9974" stroke-width="5" opacity=".72"/>
+     <path d="M-22 242l150-17 64 45 108 5 85-56 99-18 132-52M48-9l105 102 36 18 45 94 34 112M97 324l53-64 61-51 83-37 33-113 123-7 126 47M513-5l-48 75 32 126 67 67" fill="none" stroke="#526654" stroke-width="2.3"/>
+     <path d="M-10 155 123 151l65-39 103 17 83 42 161-52 73 12M201-10l40 99 4 88 93 58 93 8 179 69" fill="none" stroke="#dcc799" stroke-width="1" opacity=".8"/>
+     <g fill="#c6ccae" font-family="system-ui,sans-serif" font-size="10" letter-spacing="2"><text x="65" y="63">NORTH DISTRICT</text><text x="282" y="145">TOWN CENTER</text><text x="431" y="253">EAST DISTRICT</text><text x="61" y="269">RIVER ROAD</text></g>
+    </svg>
+    <fieldset class="pin-field"><legend class="sr-only">Explore sample report pins</legend>
+     <input type="radio" id="demo-property" name="demo-type" checked><label class="map-pin pin-property" for="demo-property"><span class="sr-only">Property report example</span></label>
+     <input type="radio" id="demo-person" name="demo-type"><label class="map-pin pin-person" for="demo-person"><span class="sr-only">Incident report example</span></label>
+     <input type="radio" id="demo-other" name="demo-type"><label class="map-pin pin-other" for="demo-other"><span class="sr-only">Other activity example</span></label>
+     <div class="pin-explainer"><span class="pin-note property-note">Sample · Property report</span><span class="pin-note person-note">Sample · Incident report</span><span class="pin-note other-note">Sample · Other activity</span></div>
+    </fieldset>
+    <div class="compass" aria-hidden="true">N<br>↑</div>
+    <span class="demo-tag">Illustration · not live data</span>
+   </div>
+   <figcaption><strong>Zoom in. Tap a pin. Read the report.</strong><span>The member map shows available details and locations as precisely as sources allow.</span></figcaption>
+  </figure>
+ </section>
+ <section class="signal-band" aria-label="CrimeWatch highlights"><div class="wrap">
+  <span>01 <strong>Reported incident map</strong></span><span>02 <strong>County booking reports</strong></span><span>03 <strong>News and legislation</strong></span>
+ </div></section>
+ <section class="wrap coverage" id="coverage" aria-labelledby="coverage-title">
+  <p class="label"><span class="status-dot"></span> IN ONE PLACE</p>
+  <h2 id="coverage-title">Your local news, with context.</h2>
+  <div class="coverage-grid">
+   <article><p class="label">01 / THE MAP</p><h3>Explore reported activity</h3><p>Filter by date and report type, zoom into covered areas, and open a pin for available report details. Locations may be approximate.</p><a href="/local/">Open the member map <span aria-hidden="true">↗</span></a></article>
+   <article><p class="label">02 / THE RECORD</p><h3>County booking updates</h3><p>Browse available jail booking and arrest reports for participating counties. A booking is not a finding of guilt.</p><a href="/local/">Open county reports <span aria-hidden="true">↗</span></a></article>
+   <article><p class="label">03 / THE NEWS</p><h3>From East Texas to Austin</h3><p>Read local stories and sheriff announcements, find Texas news, and follow legislation from filing to final action.</p><a href="/local/news.php">Read member news <span aria-hidden="true">↗</span></a></article>
+  </div>
+ </section>
+ <section class="wrap edition" aria-labelledby="edition-title">
+  <div class="edition-paper" aria-hidden="true"><span>MY DAILY EDITION</span><b>The news you<br>choose to follow.</b><div><i></i><i></i><i></i></div></div>
+  <div><p class="label">IN DEVELOPMENT</p><h2 id="edition-title">A newspaper that’s yours.</h2><p>We’re planning a personalized daily edition for the website, starting with local news and Texas legislation. It’s not available yet.</p></div>
+ </section>
+ <section class="entry-section">
+  <div class="wrap entry-grid">
+   <article id="membership"><p class="label">MEMBERSHIP</p><h2>Local coverage worth keeping.</h2><p>We’re working on an affordable monthly plan to help cover the cost of keeping CrimeWatch running. Pricing and paid signup haven’t opened yet.</p><div class="actions"><a class="button button-primary" href="/local/account.php">Open or create a reader account <span aria-hidden="true">↗</span></a></div><p class="micro">Already registered? Use the same account to log in.</p></article>
+   <article id="advertise"><p class="label">LOCAL BUSINESSES</p><h2>Reach people close to home.</h2><p>Ask about advertising on CrimeWatch. Tell us about your business and the communities you want to reach. We’ll discuss available placements and pricing.</p><div class="actions"><a class="button button-outline" href="mailto:info@crimewatch.live?subject=CrimeWatch%20advertising%20inquiry">Ask about advertising <span aria-hidden="true">↗</span></a></div></article>
+  </div>
+ </section>
+</main>
+<footer class="wrap footer"><p>CrimeWatch Live · Independent local coverage</p><nav aria-label="Footer"><a href="/local/privacy.html">Privacy</a><a href="/local/account.php">Log in</a></nav><p>Not an emergency service. For emergencies, call 911.</p></footer>
+</body>
+</html>
