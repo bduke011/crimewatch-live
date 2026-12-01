@@ -62,9 +62,7 @@ elseif(!$storyRequested){
 $rows=[];$story=null;
 if($needCounties){
     try{
-        $rows=nd_store(cw_config()['dir'],static function(array $store)use($needCounties){
-            $rows=[];foreach($needCounties as $county)array_push($rows,...nd_reader_rows($store,$county));return $rows;
-        });
+        $rows=nd_store(cw_config()['dir'],static fn(array $store):array=>cwde_news_rows($store,$needCounties));
     }catch(Throwable $e){$newsError=true;http_response_code(503);}
 }
 if($storyRequested&&$validStoryId&&!$newsError){
