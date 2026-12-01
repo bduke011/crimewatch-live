@@ -62,6 +62,8 @@ function cwde_prefs_save(PDO $db,int $readerId,string $county,array $sections): 
 function cwde_source(mixed $value): ?string {
     if (!is_string($value)||!filter_var($value,FILTER_VALIDATE_URL)) return null;
     $parts=parse_url($value);
+    if (is_array($parts) && in_array(strtolower(rtrim($parts['host']??'','.')),['crimewatch.live','www.crimewatch.live'],true)
+        && in_array(strtolower(rawurldecode($parts['path']??'')),['/local/news-story-editor.php','/local/reader-submissions.php','/local/newsdesk-admin.php'],true)) return null;
     return is_array($parts)&&strtolower($parts['scheme']??'')==='https'
         &&!empty($parts['host'])&&!isset($parts['user'])&&!isset($parts['pass']) ? $value : null;
 }
