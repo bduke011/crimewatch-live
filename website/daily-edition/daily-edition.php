@@ -21,6 +21,11 @@ if(!$reader || !isset($reader['id']) || (int)$reader['id']<1){
     header('Location: account.php',true,303);exit;
 }
 $readerId=(int)$reader['id'];
+$displayName='';
+$profileName=$reader['name']??null;
+if(is_string($profileName)&&!str_contains($profileName,'@')&&preg_match('/^\s*([^\s\p{C}]{1,24})(?=\s|$)/u',$profileName,$nameParts)===1){
+    $displayName=$nameParts[1];
+}
 $prefCounty=cwde_read_county($reader['area']??null);
 $now=time();$day=cwde_local_date($now);
 $csrf=$_SESSION['csrf']??'';
@@ -82,7 +87,7 @@ $isLead=true;
 <header class="top"><div class="wrap top-inner"><a class="brand" href="./">CRIMEWATCH <span>LIVE</span></a><nav aria-label="CrimeWatch"><a href="./">Map</a><a href="news.php">News</a><a href="account.php">Account</a></nav></div></header>
 <main id="content" class="wrap">
 <header class="masthead">
-<div class="editionline"><time datetime="<?=cwde_h($day)?>"><?=cwde_h(cwde_day_name($now))?></time><span>East Texas · Reader Edition</span></div>
+<div class="editionline"><time datetime="<?=cwde_h($day)?>"><?=cwde_h(cwde_day_name($now))?></time><span><?php if($displayName!==''&&!$storyRequested): ?>Prepared for <?=cwde_h($displayName)?><?php else: ?>East Texas · Reader Edition<?php endif; ?></span></div>
 <p class="overline">CRIMEWATCH LIVE PRESENTS</p>
 <h1><a href="daily-edition.php">My Daily Edition</a></h1>
 <p class="tagline">Your county. Your Texas. Your morning read.</p>
