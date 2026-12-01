@@ -65,6 +65,37 @@ function cwde_source(mixed $value): ?string {
     return is_array($parts)&&strtolower($parts['scheme']??'')==='https'
         &&!empty($parts['host'])&&!isset($parts['user'])&&!isset($parts['pass']) ? $value : null;
 }
+// Support deployed projections that omit the revision and source URL. Join on
+// the exact published snapshot only, never the underlying incoming draft.
+function cwde_news_rows(array $store,array $counties): array {
+    $index=[];$byRevision=[];$rows=[];
+    $snapshotKey=static function(mixed $county,array $row): ?string {
+        if(!is_string($county)||!is_string($row['title']??null)||!is_string($row['summary']??null)||!is_string($row['at']??null))return null;
+        return hash('sha256',serialize([$county,$row['title'],$row['summary'],$row['at']]));
+    };
+    foreach($store['stories']??[] as $key=>$story){
+        if(!is_array($story)||($story['status']??null)!=='published'||!is_array($story['publication']??null))continue;
+        $rev=$story['revision']??$key;
+        if(!is_string($rev)||!preg_match('/^[a-f0-9]{64}$/D',$rev))continue;
+        $id=$snapshotKey($story['county']??null,$story['publication']);
+        if($id===null)continue;
+        $meta=['revision'=>$rev,'source_url'=>cwde_source($story['source_url']??null),'snapshot'=>$id];
+        $byRevision[$rev]=$meta;
+        $index[$id]=array_key_exists($id,$index)?null:$meta;
+    }
+    foreach($counties as $county){
+        foreach(nd_reader_rows($store,$county) as $row){
+            if(!is_array($row))continue;
+            $snapshot=$snapshotKey($row['county']??null,$row);$rev=$row['revision']??null;
+            $meta=is_string($rev)?($byRevision[$rev]??null):($index[$snapshot??'']??null);
+            if(!$meta||$snapshot!==$meta['snapshot'])continue;
+            $row['revision']=$meta['revision'];
+            $row['source_url']=cwde_source($row['source_url']??$row['url']??null)??$meta['source_url'];
+            $rows[]=$row;
+        }
+    }
+    return $rows;
+}
 function cwde_timestamp(mixed $value): int {
     if (!is_string($value)||!preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/D',$value))return 0;
     $parsed=strtotime($value);
