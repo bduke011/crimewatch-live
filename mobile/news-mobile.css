@@ -25,3 +25,5 @@
 .cw-legislation .cw-leg-links{display:grid}.cw-legislation .cw-leg-links a{padding:13px 5px;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:9px;border-top:1px solid var(--cw-line);color:#215b44;text-decoration:none;font-weight:710}
 .cw-legislation form #bill-error,.cw-legislation #reference-error{color:#9c2d2d;margin:0;font-size:.83rem}.cw-legislation #reference-error:empty,.cw-legislation form #bill-error:empty{display:none}
 @media(min-width:690px){.cw-news-list{grid-template-columns:1fr 1fr}.cw-story-lead{grid-column:1/-1}}
+
+.cw-story-original{padding:14px 0}.cw-story-original .cw-story-back{margin:0}.cw-story-original [role=status]:empty{display:none}
