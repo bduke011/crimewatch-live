@@ -31,8 +31,9 @@ try{
  $q=$db->prepare("UPDATE devices SET enabled=0,settings='{}',watched='{}',touched=? WHERE id=?");$q->execute([$now,$id]);$db->prepare('DELETE FROM deliveries WHERE device=?')->execute([$id]);$db->commit();echo '{"ok":true}';exit;
  }
  if(($input['action']??'')!=='save')throw new InvalidArgumentException('Unknown action.');
- $s=ca_settings($input['settings']??[]);$token=$input['token']??'';if(!is_string($token)||!preg_match('/^[a-fA-F0-9]{32,512}$/',$token))throw new InvalidArgumentException('Invalid notification token.');$token=strtolower($token);
+ $s=ca_settings($input['settings']??[]);$platform=ca_platform($input['platform']??null);$token=ca_normalize_token($input['token']??'',$platform);
  if($s['enabled']&&!is_file(__DIR__.'/config.json')){$db->rollBack();http_response_code(503);echo '{"error":"Notification delivery is not configured yet"}';exit;}
+ if($s['enabled']&&$platform==='fcm'&&!ca_fcm_enabled(ca_read_config())){$db->rollBack();http_response_code(503);echo '{"error":"Notification delivery is not configured yet"}';exit;}
  $ids=$input['watched']??[];if(!is_array($ids)||count($ids)>100)throw new InvalidArgumentException('Too many watched reports.');foreach($ids as $rid)if(!is_string($rid)||!preg_match('/^[a-zA-Z0-9_-]{1,100}$/',$rid))throw new InvalidArgumentException('Invalid watched report.');
  $identity=null;$seq=ca_seq($db);
  if(!$d){
@@ -47,7 +48,7 @@ try{
  $oldCompare=$old;$newCompare=$s;if($s['locationMode']==='current'&&($old['locationMode']??'fixed')==='current'){unset($oldCompare['center'],$oldCompare['locationUpdatedAt'],$newCompare['center'],$newCompare['locationUpdatedAt']);}
  $changed=$oldCompare!==$newCompare||!$d['enabled'];
  if($s['locationMode']==='current'&&($old['center']??null)!==$s['center'])$db->prepare("DELETE FROM deliveries WHERE device=? AND kind IN('nearby','daily')")->execute([$id]);
- $q=$db->prepare('UPDATE devices SET token=?,settings=?,watched=?,enabled=?,touched=? WHERE id=?');$q->execute([$token,json_encode($s,JSON_THROW_ON_ERROR),json_encode((object)$watched),$s['enabled']?1:0,$now,$id]);
+ $q=$db->prepare('UPDATE devices SET token=?,platform=?,settings=?,watched=?,enabled=?,touched=? WHERE id=?');$q->execute([$token,$platform,json_encode($s,JSON_THROW_ON_ERROR),json_encode((object)$watched),$s['enabled']?1:0,$now,$id]);
  if($changed){$local=(new DateTimeImmutable('@'.$now))->setTimezone(new DateTimeZone($s['timezone']));$day=(int)$local->format('G')>=$s['hour']?$local->format('Y-m-d'):'';$db->prepare('UPDATE devices SET near_cursor=?,daily_cursor=?,update_cursor=?,daily_day=? WHERE id=?')->execute([$seq,$seq,$seq,$day,$id]);$db->prepare('DELETE FROM deliveries WHERE device=?')->execute([$id]);}
  $db->commit();echo json_encode(['ok'=>true,'identity'=>$identity],JSON_THROW_ON_ERROR);
 }catch(InvalidArgumentException|JsonException|TypeError $e){if(isset($db)&&$db->inTransaction())$db->rollBack();http_response_code(400);echo '{"error":"Invalid alert settings"}';}

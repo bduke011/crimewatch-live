@@ -6,6 +6,7 @@ import {Preferences} from '@capacitor/preferences';
 import {PushNotifications} from '@capacitor/push-notifications';
 import {App} from '@capacitor/app';
 import {normalizeAlerts,categoryNames} from './alert-settings.mjs';
+import {pushCopy} from './platform.mjs';
 const endpoint='https://crimewatch.live/alerts-api.php';
 let prefs,identity,token,registration,serial=Promise.resolve();
 const NativeLocation=registerPlugin('CrimeWatchLocation');
@@ -15,7 +16,7 @@ async function backgroundLocation(requestPermission=false){
  if(!Capacitor.isNativePlatform())return;
  const enabled=!!(prefs.enabled&&prefs.locationMode==='current'&&prefs.backgroundLocation&&identity);
  const result=await NativeLocation.configure({enabled,id:identity?.id,secret:identity?.secret,requestPermission});
- const el=document.getElementById('alertLocationStatus');if(el&&enabled&&result.authorization!=='always')el.textContent='For background updates, choose Always in iPhone Settings → Privacy & Security → Location Services → CrimeWatch. While Using only updates while the app is open.';
+ const el=document.getElementById('alertLocationStatus');if(el&&enabled&&result.authorization!=='always')el.textContent=pushCopy(Capacitor.getPlatform()).background;
 }
 async function stopLocationWatch(){if(locationWatch!==undefined){const id=locationWatch;locationWatch=undefined;await Geolocation.clearWatch({id});}}
 async function watchLocation(){
@@ -34,14 +35,15 @@ const message=text=>{const el=document.getElementById('pushStatus');if(el)el.tex
 async function request(body,method='POST') {
  const response=await fetch(endpoint,{method,headers:{'Content-Type':'application/json',...(identity?{'X-CrimeWatch-Secret':identity.secret,'X-CrimeWatch-Device':identity.id}:{})},...(method==='POST'?{body:JSON.stringify(body)}:{})});
  if(response.status===401&&identity){identity=null;await Preferences.remove({key:'crimewatch.pushIdentity'});if(body?.action==='disable')return {ok:true};if(body?.action==='save')return request(body,method);return {reports:[]};}
- if(!response.ok)throw Error(response.status===503?'Alert service is not available yet. Your settings are saved locally.':'Could not sync alerts. Check your connection and try again.');
+ if(!response.ok)throw Error(response.status===503?(body?.platform==='fcm'?'Alert delivery is not configured for Android yet. Your settings are saved on this device.':'Alert service is not available yet. Your settings are saved locally.'):'Could not sync alerts. Check your connection and try again.');
  return response.json();
 }
 async function syncNow(){await load;if(!Capacitor.isNativePlatform())return;
  if(!prefs.enabled){if(identity){await request({action:'disable'});message('All alerts are off.');}return;}
- if(!token)throw Error('Your iPhone has not registered for notifications yet. Please try again.');
+ if(!token)throw Error(pushCopy(Capacitor.getPlatform()).notRegistered);
  const {value}=await Preferences.get({key:'crimewatch.saved'});let rows=[];try{rows=JSON.parse(value||'[]');}catch{}
- const result=await request({action:'save',token,settings:prefs,watched:prefs.updates?rows.map(r=>r.id).slice(0,100):[]});
+ const save={action:'save',token,settings:prefs,watched:prefs.updates?rows.map(r=>r.id).slice(0,100):[]};if(Capacitor.getPlatform()==='android')save.platform='fcm';
+ const result=await request(save);
  if(result.identity){identity=result.identity;await Preferences.set({key:'crimewatch.pushIdentity',value:JSON.stringify(identity)});}
  await backgroundLocation();
  message('Alert settings synced. Delivery follows source publication and collection times.');
@@ -55,15 +57,17 @@ async function register(){
   const pending=new Promise((resolve,reject)=>{resolveToken=resolve;rejectToken=reject;});
   try{
    success=await PushNotifications.addListener('registration',async result=>{try{token=result.value;await Preferences.set({key:'crimewatch.pushToken',value:token});resolveToken();}catch(e){rejectToken(e);}});
-   failure=await PushNotifications.addListener('registrationError',()=>rejectToken(Error('Apple could not register notifications. Please try again.')));
-   timer=setTimeout(()=>rejectToken(Error('Notification registration timed out. Try saving again.')),15000);
-   await PushNotifications.register();await pending;
+   const copy=pushCopy(Capacitor.getPlatform());
+   failure=await PushNotifications.addListener('registrationError',()=>rejectToken(Error(copy.registrationFailed)));
+   timer=setTimeout(()=>rejectToken(Error(copy.timedOut)),15000);
+   try{await PushNotifications.register();}catch(e){if(Capacitor.getPlatform()==='android')throw Error(copy.notConfigured);throw e;}
+   await pending;
   }finally{clearTimeout(timer);await success?.remove();await failure?.remove();registration=null;}
  })();return registration;
 }
 async function resume(){await load;if(!Capacitor.isNativePlatform())return;
  if(prefs.enabled&&prefs.locationMode==='current'){try{const point=await currentLocation();if(point.accuracy<=5000){prefs.center=point.center;prefs.locationUpdatedAt=point.updatedAt;await Preferences.set({key:'crimewatch.alerts',value:JSON.stringify(prefs)});}}catch{message('Location could not refresh. Nearby alerts pause when the last location is over 6 hours old.');}}
- if(prefs.enabled){const p=await PushNotifications.checkPermissions();if(p.receive==='granted')await register();else{message('Notifications are disabled in iPhone Settings.');if(identity)await request({action:'disable'});return;}}
+ if(prefs.enabled){const p=await PushNotifications.checkPermissions();if(p.receive==='granted')await register();else{message(pushCopy(Capacitor.getPlatform()).disabled);if(identity)await request({action:'disable'});return;}}
  await syncAlerts();
  await watchLocation();
 }
@@ -91,13 +95,14 @@ export async function initAlerts(){await load;
  if(window.L){map=L.map('alertMap').setView(center,11);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap contributors'}).addTo(map);marker=L.marker(center).addTo(map);circle=L.circle(center,{radius:prefs.radius*1609.344,color:'#6ce5ed',fillOpacity:.13}).addTo(map);map.on('click',e=>{if(e.latlng.lat<25||e.latlng.lat>37||e.latlng.lng< -107||e.latlng.lng> -93)return;center=[e.latlng.lat,e.latlng.lng];draw();});}draw();$('alertRadius').onchange=draw;
  void (async()=>{try{const r=await fetch('api.php?agency=all&period=7');if(!r.ok)throw Error();regions=(await r.json()).regions;$('alertAgency').replaceChildren(...regions.map(r=>{const o=document.createElement('option');o.value=r.id;o.textContent=r.label;return o;}));$('alertAgency').value=prefs.agency;if(!$('alertAgency').value)$('alertAgency').value='polk';}catch{$('settingsResult').textContent='Area list could not refresh. Your saved area is still available.';const o=document.createElement('option');o.value=prefs.agency;o.textContent=prefs.agency;$('alertAgency').append(o);$('alertAgency').value=prefs.agency;}})();
  $('alertAgency').onchange=()=>{const r=regions.find(r=>r.id===$('alertAgency').value);if(r?.center){center=r.center;draw();map?.setView(center,11);}};
- if(!Capacitor.isNativePlatform())message('Preview only. Push notifications require the iPhone app.');
+ if(!Capacitor.isNativePlatform())message(pushCopy(Capacitor.getPlatform()).preview);
  form.onsubmit=async e=>{e.preventDefault();const result=$('settingsResult'),button=form.querySelector('[type=submit]');button.disabled=true;
  try{const next=normalizeAlerts({...prefs,...Object.fromEntries(Object.entries(mapping).map(([id,key])=>[key,$(id).checked])),center,locationMode:$('alertLocationMode').value,backgroundLocation:$('backgroundLocation').checked,agency:$('alertAgency').value,radius:Number($('alertRadius').value),hour:Number($('summaryHour').value),categories:[...form.querySelectorAll('[name=category]:checked')].map(el=>el.value)});
  if(next.enabled&&next.locationMode==='current'){const point=await currentLocation();if(point.accuracy>5000)throw Error('Location is too imprecise for nearby alerts. Try again or choose a fixed place.');next.center=point.center;next.locationUpdatedAt=point.updatedAt;}
  if(next.enabled&&!next.nearby&&!next.daily&&!next.updates)throw Error('Choose at least one alert type or turn off all alerts.');
  if(next.enabled&&(next.nearby||next.daily)&&!next.categories.length)throw Error('Choose at least one incident category.');
- if(next.enabled&&Capacitor.isNativePlatform()){let p=await PushNotifications.checkPermissions();if(p.receive==='prompt'||p.receive==='prompt-with-rationale')p=await PushNotifications.requestPermissions();if(p.receive!=='granted')throw Error('Allow notifications in iPhone Settings → Notifications → CrimeWatch Live, then save again.');await register();}
- prefs=next;await Preferences.set({key:'crimewatch.alerts',value:JSON.stringify(prefs)});await stopLocationWatch();if(!prefs.enabled||prefs.locationMode!=='current'||!prefs.backgroundLocation)await backgroundLocation();await syncAlerts();await backgroundLocation(true);await watchLocation();if(!prefs.enabled&&Capacitor.isNativePlatform())await PushNotifications.removeAllDeliveredNotifications();result.textContent=Capacitor.isNativePlatform()?(prefs.enabled?'Saved. Your alert choices are active.':'Saved. All alerts are off.'):'Preview settings saved. Install the new iPhone build to enable delivery.';
- }catch(err){result.textContent=err.message+(prefs?.enabled===false&&identity?' If you are offline, also turn off CrimeWatch in iPhone notification settings until this change syncs.':'');}finally{button.disabled=false;}};
+ const copy=pushCopy(Capacitor.getPlatform());
+ if(next.enabled&&Capacitor.isNativePlatform()){let p=await PushNotifications.checkPermissions();if(p.receive==='prompt'||p.receive==='prompt-with-rationale')p=await PushNotifications.requestPermissions();if(p.receive!=='granted')throw Error(copy.permission);await register();}
+ prefs=next;await Preferences.set({key:'crimewatch.alerts',value:JSON.stringify(prefs)});await stopLocationWatch();if(!prefs.enabled||prefs.locationMode!=='current'||!prefs.backgroundLocation)await backgroundLocation();await syncAlerts();await backgroundLocation(true);await watchLocation();if(!prefs.enabled&&Capacitor.isNativePlatform())await PushNotifications.removeAllDeliveredNotifications();result.textContent=Capacitor.isNativePlatform()?(prefs.enabled?copy.savedOn:copy.savedOff):copy.previewSaved;
+ }catch(err){result.textContent=err.message+(prefs?.enabled===false&&identity?pushCopy(Capacitor.getPlatform()).offlineDisable:'');}finally{button.disabled=false;}};
 }

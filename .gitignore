@@ -33,5 +33,10 @@ mobile/assets/
 
 # Notification credentials and runtime state
 *.p8
+*.jks
+*.keystore
 services/alerts/config.json
+services/alerts/*service-account*.json
 services/alerts/worker.lock
+android/app/google-services.json
+android/local.properties

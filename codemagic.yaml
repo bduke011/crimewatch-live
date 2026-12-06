@@ -84,3 +84,66 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+  android-debug:
+    name: CrimeWatch Android debug APK
+    instance_type: linux_x2
+    max_build_duration: 45
+    environment:
+      node: 22
+      java: 21
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Test and bundle Android app
+        script: |
+          sudo apt-get update
+          sudo apt-get install -y php-cli php-sqlite3 php-curl
+          php services/alerts/tests.php
+          npm test
+          npm run android:sync
+      - name: Optional Firebase config
+        script: |
+          if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          fi
+      - name: Build debug APK
+        script: cd android && ./gradlew assembleDebug --no-daemon
+    artifacts:
+      - android/app/build/outputs/apk/debug/*.apk
+  android-release:
+    name: CrimeWatch Android signed release
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      node: 22
+      java: 21
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Test and bundle Android app
+        script: |
+          sudo apt-get update
+          sudo apt-get install -y php-cli php-sqlite3 php-curl
+          php services/alerts/tests.php
+          npm test
+          npm run android:sync
+      - name: Decode signing and Firebase files
+        script: |
+          if [ -z "${CM_KEYSTORE_BASE64:-}" ] || [ -z "${CM_KEYSTORE_PASSWORD:-}" ] || [ -z "${CM_KEY_ALIAS:-}" ] || [ -z "${CM_KEY_PASSWORD:-}" ]; then
+            echo "Missing CM_KEYSTORE_BASE64, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS, or CM_KEY_PASSWORD"
+            exit 1
+          fi
+          printf '%s' "$CM_KEYSTORE_BASE64" | base64 --decode > "$CM_BUILD_DIR/crimewatch-release.jks"
+          test -s "$CM_BUILD_DIR/crimewatch-release.jks"
+          export CM_KEYSTORE_PATH="$CM_BUILD_DIR/crimewatch-release.jks"
+          if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          fi
+      - name: Build signed AAB and APK
+        script: |
+          export CM_KEYSTORE_PATH="$CM_BUILD_DIR/crimewatch-release.jks"
+          cd android
+          ./gradlew bundleRelease assembleRelease --no-daemon
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+      - android/app/build/outputs/apk/release/*.apk

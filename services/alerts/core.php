@@ -7,14 +7,112 @@ function ca_db(): PDO {
  if(!is_dir($dir))mkdir($dir,0700,true);
  $db=new PDO('sqlite:'.$dir.'/alerts.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
  $db->exec('PRAGMA busy_timeout=15000; PRAGMA journal_mode=WAL;');
- $db->exec('CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,secret TEXT NOT NULL,token TEXT UNIQUE NOT NULL,settings TEXT NOT NULL,watched TEXT NOT NULL,enabled INTEGER NOT NULL,created INTEGER NOT NULL,touched INTEGER NOT NULL,near_cursor INTEGER NOT NULL,daily_cursor INTEGER NOT NULL,update_cursor INTEGER NOT NULL,near_sent INTEGER NOT NULL DEFAULT 0,update_sent INTEGER NOT NULL DEFAULT 0,daily_day TEXT NOT NULL DEFAULT "");
+ $db->exec('CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,secret TEXT NOT NULL,token TEXT UNIQUE NOT NULL,settings TEXT NOT NULL,watched TEXT NOT NULL,enabled INTEGER NOT NULL,created INTEGER NOT NULL,touched INTEGER NOT NULL,near_cursor INTEGER NOT NULL,daily_cursor INTEGER NOT NULL,update_cursor INTEGER NOT NULL,near_sent INTEGER NOT NULL DEFAULT 0,update_sent INTEGER NOT NULL DEFAULT 0,daily_day TEXT NOT NULL DEFAULT "",platform TEXT NOT NULL DEFAULT \'apns\');
  CREATE TABLE IF NOT EXISTS known(id TEXT PRIMARY KEY,hash TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,incident TEXT NOT NULL,created INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS events_created ON events(created);
  CREATE TABLE IF NOT EXISTS meta(name TEXT PRIMARY KEY,value TEXT);
  CREATE TABLE IF NOT EXISTS limits(ip TEXT PRIMARY KEY,window INTEGER NOT NULL,count INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS deliveries(id TEXT PRIMARY KEY,device TEXT NOT NULL,kind TEXT NOT NULL,cursor INTEGER NOT NULL,day TEXT NOT NULL,payload TEXT NOT NULL,created INTEGER NOT NULL);');
+ ca_migrate($db);
  return $db;
+}
+function ca_migrate(PDO $db): void {
+ $names=[];
+ foreach($db->query('PRAGMA table_info(devices)') as $col)$names[]=$col['name'];
+ if($names&&!in_array('platform',$names,true))$db->exec("ALTER TABLE devices ADD COLUMN platform TEXT NOT NULL DEFAULT 'apns'");
+}
+function ca_platform(mixed $value): string {
+ if($value===null||$value==='')return 'apns';
+ if($value==='apns'||$value==='fcm')return $value;
+ throw new InvalidArgumentException('Invalid notification platform.');
+}
+function ca_normalize_token(mixed $token, string $platform): string {
+ if(!is_string($token))throw new InvalidArgumentException('Invalid notification token.');
+ if($platform==='apns'){
+  if(!preg_match('/^[a-fA-F0-9]{32,512}$/',$token))throw new InvalidArgumentException('Invalid notification token.');
+  return strtolower($token);
+ }
+ if(!preg_match('/^[A-Za-z0-9:_\-\.]{20,4096}$/',$token))throw new InvalidArgumentException('Invalid notification token.');
+ return $token;
+}
+function ca_read_config(): ?array {
+ $path=__DIR__.'/config.json';
+ if(!is_file($path))return null;
+ $json=json_decode((string)file_get_contents($path),true);
+ return is_array($json)?$json:null;
+}
+function ca_fcm_enabled(?array $config): bool {
+ if(!$config||!isset($config['fcm'])||!is_array($config['fcm']))return false;
+ $fcm=$config['fcm'];
+ if(($fcm['enabled']??false)!==true)return false;
+ $project=$fcm['projectId']??'';
+ $path=$fcm['serviceAccountPath']??'';
+ return is_string($project)&&preg_match('/^[a-z][a-z0-9-]{3,61}$/',$project)&&is_string($path)&&$path!==''&&is_file($path);
+}
+function ca_transport(array $device, ?array $config): string {
+ if(($device['platform']??'apns')==='fcm')return ca_fcm_enabled($config)?'fcm':'skip';
+ return 'apns';
+}
+function ca_fcm_message(string $token, array $delivery): array {
+ $stored=json_decode($delivery['payload']??'',true);
+ if(!is_array($stored))throw new RuntimeException('Invalid delivery payload');
+ $title=$stored['aps']['alert']['title']??'CrimeWatch';
+ $body=$stored['aps']['alert']['body']??'';
+ $kind=is_string($stored['kind']??null)&&in_array($stored['kind'],['nearby','daily','updates'],true)?$stored['kind']:'nearby';
+ return ['message'=>[
+  'token'=>$token,
+  'notification'=>['title'=>$title,'body'=>$body],
+  'data'=>['kind'=>$kind],
+  'android'=>[
+   'priority'=>'HIGH',
+   'ttl'=>'3600s',
+   'collapse_key'=>'crimewatch-'.$kind,
+   'notification'=>['channel_id'=>'crimewatch_alerts','sound'=>'default','tag'=>(string)($delivery['id']??'')],
+  ],
+ ]];
+}
+function ca_fcm_jwt(array $account, ?int $now=null): string {
+ $now=$now??time();
+ $email=$account['client_email']??'';
+ $key=$account['private_key']??'';
+ $aud=is_string($account['token_uri']??null)&&$account['token_uri']!==''?$account['token_uri']:'https://oauth2.googleapis.com/token';
+ if(!is_string($email)||!str_contains($email,'@')||!is_string($key)||!str_contains($key,'PRIVATE KEY'))throw new RuntimeException('FCM service account is incomplete');
+ $encode=fn($v)=>rtrim(strtr(base64_encode($v),'+/','-_'),'=');
+ $data=$encode(json_encode(['alg'=>'RS256','typ'=>'JWT'],JSON_THROW_ON_ERROR)).'.'.$encode(json_encode(['iss'=>$email,'scope'=>'https://www.googleapis.com/auth/firebase.messaging','aud'=>$aud,'iat'=>$now,'exp'=>$now+3600],JSON_THROW_ON_ERROR));
+ if(!openssl_sign($data,$sig,$key,OPENSSL_ALGO_SHA256))throw new RuntimeException('FCM signing failed');
+ return $data.'.'.$encode($sig);
+}
+function ca_fcm_access_token(array $account): string {
+ static $cache=['token'=>'','exp'=>0,'email'=>''];
+ if($cache['token']!==''&&$cache['email']===$account['client_email']&&$cache['exp']>time()+60)return $cache['token'];
+ $assertion=ca_fcm_jwt($account);
+ $ch=curl_init($account['token_uri']??'https://oauth2.googleapis.com/token');
+ curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>http_build_query(['grant_type'=>'urn:ietf:params:oauth:grant-type:jwt-bearer','assertion'=>$assertion]),CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_HTTPHEADER=>['Content-Type: application/x-www-form-urlencoded']]);
+ $body=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);$json=json_decode($body?:'{}',true);
+ if($status!==200||!is_array($json)||empty($json['access_token'])||!is_string($json['access_token']))throw new RuntimeException('FCM authentication failed');
+ $cache=['token'=>$json['access_token'],'exp'=>time()+(int)($json['expires_in']??3600),'email'=>$account['client_email']];
+ return $cache['token'];
+}
+function ca_send_fcm(array $config, string $token, array $delivery): array {
+ try{
+  $project=$config['fcm']['projectId']??'';
+  if(!is_string($project)||!preg_match('/^[a-z][a-z0-9-]{3,61}$/',$project))return [0,'invalid-project'];
+  $account=json_decode((string)file_get_contents($config['fcm']['serviceAccountPath']),true);
+  if(!is_array($account))return [0,'invalid-account'];
+  $access=ca_fcm_access_token($account);
+  $ch=curl_init('https://fcm.googleapis.com/v1/projects/'.$project.'/messages:send');
+  curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode(ca_fcm_message($token,$delivery),JSON_THROW_ON_ERROR),CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$access,'Content-Type: application/json']]);
+  $resp=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);$json=json_decode($resp?:'{}',true);
+  if($status===200)return [200,''];
+  $reason='';
+  if(is_array($json)&&isset($json['error'])&&is_array($json['error'])){
+   $reason=is_string($json['error']['status']??null)?$json['error']['status']:'';
+   foreach(is_array($json['error']['details']??null)?$json['error']['details']:[] as $detail){if(is_array($detail)&&!empty($detail['errorCode'])&&is_string($detail['errorCode']))$reason=$detail['errorCode'];}
+  }
+  if($status===404||in_array($reason,['UNREGISTERED','NOT_FOUND','SENDER_ID_MISMATCH'],true))return [410,$reason];
+  return [$status?:0,$reason];
+ }catch(Throwable $e){error_log('CrimeWatch FCM send failed: '.get_class($e));return [0,'unavailable'];}
 }
 function ca_archive(): PDO {return new PDO('sqlite:'.(getenv('CRIMEWATCH_ARCHIVE')?:dirname(__DIR__).'/public_html/data/crimewatch.sqlite'),null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);}
 function ca_settings(array $s):array {

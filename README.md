@@ -34,8 +34,61 @@ App creation in the App Store Connect website is required before the first uploa
 
 Optional push alerts are controlled in Settings. Nearby reports use a fixed center or the device’s current location, a radius, and selected categories. Current-location mode covers all participating agencies within the radius. Daily summaries use the device time zone and chosen hour. Saved-report alerts watch published content changes. Alerts start off; each type and the master switch can be disabled. No accounts or advertising are used. My location requests When In Use permission; current-location alerts can optionally request Always permission for significant-change background updates. The server retains only the latest rounded location, and pauses location-based alerts after six hours without a fresh update.
 
-`services/alerts/` contains the private PHP/SQLite notification service and its tests. Deploy this directory outside the document root as `/home1/crimewatch/alerts-service`; only `public/alerts-api.php` is public. The existing incident archive is read, never modified. A 5-minute cron scans changes and delivers through APNs. A production, topic-specific APNs key for `live.crimewatch.app` and a private `config.json` are required. Never commit either. Server tests: `php services/alerts/tests.php`.
+`services/alerts/` contains the private PHP/SQLite notification service and its tests. Deploy this directory outside the document root as `/home1/crimewatch/alerts-service`; only `public/alerts-api.php` is public. The existing incident archive is read, never modified. A 5-minute cron scans changes and delivers through APNs. A production, topic-specific APNs key for `live.crimewatch.app` and a private `config.json` are required. Never commit either. Android delivery uses Firebase Cloud Messaging and stays off until `fcm.enabled` is the boolean `true` in that private config. Server tests: `php services/alerts/tests.php`. See `services/alerts/README.md`.
 Saved reports work offline; live searching and map tiles require connectivity.
+
+## Android app
+
+The Android app is the same Capacitor bundle as the iPhone app, with application id `live.crimewatch.app` and the name CrimeWatch. Native HTTP still calls `https://crimewatch.live`. Saved reports and the starting area still use Capacitor Preferences. Sharing uses the Android share sheet. External links open in a Chrome Custom Tab. The hardware back button closes an open incident or about dialog, then a map popup, then walks page history, and leaves the app only from the first screen. The window draws edge to edge in `#080e18`, and content uses the safe-area insets. Location permission is requested only when you tap My location or choose current-location alerts. Background updates, if you opt in, run in a foreground service with a quiet notification, which Android requires, and post the same rounded location the iPhone app sends.
+
+Push registration uses Firebase Cloud Messaging. The app still installs and runs when `google-services.json` is absent; enabling alerts then tells you delivery is not configured. The server accepts an FCM token only when the client sends `platform: "fcm"`. Until FCM is explicitly enabled, those devices are not sent to APNs.
+
+- Source: `mobile/`; generated web bundle: `dist-mobile/`; project: `android/`
+- Install: `npm ci`
+- Test: `npm test` and `php services/alerts/tests.php`
+- Bundle and sync: `npm run android:sync`
+- Debug APK: `npm run android:debug` (needs a local Android SDK; Gradle reads `android/local.properties`)
+- Output: `android/app/build/outputs/apk/debug/app-debug.apk`
+- Cloud build: Codemagic `android-debug` or `android-release`
+
+Install the debug APK on a phone with USB debugging:
+
+```bash
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Or copy the APK to the phone and open it. Android will ask you to allow installs from that app. The debug build is signed with the Android debug keystore, not a Play upload key.
+
+### Release signing
+
+Create a keystore on a machine you control and do not commit it:
+
+```bash
+keytool -genkeypair -v -keystore crimewatch-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias crimewatch
+```
+
+Codemagic `android-release` reads these environment variables. Mark each one secret in the Codemagic UI. The workflow does not use a checked-in password or keystore.
+
+| Variable | Value |
+| --- | --- |
+| `CM_KEYSTORE_BASE64` | `base64 -w 0 crimewatch-release.jks` |
+| `CM_KEYSTORE_PASSWORD` | keystore password |
+| `CM_KEY_ALIAS` | key alias, for example `crimewatch` |
+| `CM_KEY_PASSWORD` | key password |
+| `GOOGLE_SERVICES_JSON_BASE64` | optional; `base64 -w 0 google-services.json` so the release build can register for push |
+
+The release script writes the keystore outside the repo and Gradle reads `CM_KEYSTORE_PATH`, `CM_KEYSTORE_PASSWORD`, `CM_KEY_ALIAS`, and `CM_KEY_PASSWORD`. It produces an AAB and an APK. Nothing in these workflows uploads to Google Play.
+
+### Push setup
+
+1. A Google Play Console developer account, when you are ready to publish. This repository does not publish.
+2. A Firebase project. Add an Android app with package name `live.crimewatch.app`.
+3. Download `google-services.json` from Firebase and place it at `android/app/google-services.json`, or provide `GOOGLE_SERVICES_JSON_BASE64` in Codemagic. `android/app/google-services.json.example` shows the shape. Do not commit the real file.
+4. In Google Cloud, enable the Firebase Cloud Messaging API. Create a service account that can send FCM messages, download its JSON, and store it outside the document root on the server.
+5. In the private alerts `config.json`, set `fcm.enabled` to boolean `true`, `fcm.projectId` to the Firebase project id, and `fcm.serviceAccountPath` to that JSON file. `services/alerts/config.example.json` is the template. Leave `enabled` false until those files exist. APNs settings stay as they are.
+6. Add the release (and, for local testing, debug) SHA-1 in the Firebase Android app settings. FCM token delivery uses the service account; the SHA-1 is part of registering the Android app in Firebase.
+
+Server tests cover the off-by-default switch, the rule that an Apple device never uses FCM, token handling, the lock-screen payload, and JWT signing. They do not call Google.
 
 ## Layout
 

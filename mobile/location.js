@@ -1,8 +1,10 @@
+import {Capacitor} from '@capacitor/core';
 import {Geolocation} from '@capacitor/geolocation';
 import {locationPoint} from './location.mjs';
+import {locationDeniedMessage,locationUnavailableMessage} from './platform.mjs';
 export async function currentLocation(){
  try{return locationPoint(await Geolocation.getCurrentPosition({enableHighAccuracy:true,timeout:15000,maximumAge:30000}));}
- catch(e){if(/denied|permission|0003|0009/i.test(String(e)))throw Error('Location access is off. Allow it in iPhone Settings → Privacy & Security → Location Services → CrimeWatch, or choose an area manually.');throw Error('Could not get your location. Check Location Services and try again.');}
+ catch(e){const platform=Capacitor.getPlatform();if(/denied|permission|0003|0009/i.test(String(e)))throw Error(locationDeniedMessage(platform));throw Error(locationUnavailableMessage(platform));}
 }
 export function initLocationButton(){
  const anchor=document.getElementById('fitMap');if(!anchor)return;
