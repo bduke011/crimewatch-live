@@ -25,16 +25,18 @@ try{
  // Hold a short transaction around each send so disabling waits for any in-flight send and cancels everything queued.
  $db->beginTransaction();try{
  $q=$db->prepare('SELECT * FROM devices WHERE id=?');$q->execute([$d['id']]);$d=$q->fetch();if(!$d||!$d['enabled']){$db->commit();continue;}
+ if(ca_transport($d,$config)==='skip'){$db->commit();continue;}
  $pending=$db->prepare('SELECT * FROM deliveries WHERE device=? ORDER BY created LIMIT 1');$pending->execute([$d['id']]);$delivery=$pending->fetch();
  if(!$delivery){$plans=ca_plan($db,$d,$now);if(!$plans){$db->commit();continue;}$plan=$plans[0];$delivery=['id'=>bin2hex(random_bytes(16)),'device'=>$d['id'],'kind'=>$plan['kind'],'cursor'=>$plan['cursor'],'day'=>$plan['day'],'payload'=>json_encode(ca_payload($plan),JSON_THROW_ON_ERROR),'created'=>$now];$db->prepare('INSERT INTO deliveries VALUES(:id,:device,:kind,:cursor,:day,:payload,:created)')->execute($delivery);}
  $db->commit();
  // Persist retry identifier before sending. Recheck settings under the same database lock as the send.
  $db->beginTransaction();$pending->execute([$d['id']]);$delivery=$pending->fetch();$q->execute([$d['id']]);$fresh=$q->fetch();if(!$delivery||!$fresh||!$fresh['enabled']){$db->commit();continue;}
  if($delivery['kind']!=='updates'&&!ca_fresh(json_decode($fresh['settings'],true),time())){$db->prepare('DELETE FROM deliveries WHERE id=?')->execute([$delivery['id']]);$db->commit();continue;}
- [$status,$reason]=ca_send($config,$fresh['token'],$delivery);
+ if(ca_transport($fresh,$config)==='fcm')[$status,$reason]=ca_send_fcm($config,$fresh['token'],$delivery);
+ else [$status,$reason]=ca_send($config,$fresh['token'],$delivery);
  if($status===200){$kind=$delivery['kind'];$sql=match($kind){'nearby'=>'near_cursor=?,near_sent=?','daily'=>'daily_cursor=?,daily_day=?','updates'=>'update_cursor=?,update_sent=?'};$db->prepare("UPDATE devices SET $sql WHERE id=?")->execute([$delivery['cursor'],$kind==='daily'?$delivery['day']:$now,$d['id']]);$db->prepare('DELETE FROM deliveries WHERE id=?')->execute([$delivery['id']]);$sent++;}
  elseif($status===410||($status===400&&in_array($reason,['BadDeviceToken','DeviceTokenNotForTopic'],true))){$db->prepare("UPDATE devices SET enabled=0,settings='{}',watched='{}' WHERE id=?")->execute([$d['id']]);$db->prepare('DELETE FROM deliveries WHERE device=?')->execute([$d['id']]);}
- else{$failed++;error_log('CrimeWatch APNs response '.$status.' '.$reason);}
+ else{if(ca_transport($fresh,$config)==='fcm'){$failed++;error_log('CrimeWatch FCM response '.$status.' '.$reason);}else{$failed++;error_log('CrimeWatch APNs response '.$status.' '.$reason);}}
  $db->commit();
  }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
  }

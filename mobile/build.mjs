@@ -1,4 +1,5 @@
 import {mkdir,readFile,writeFile,readdir,cp} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {build} from 'esbuild';
 import sharp from 'sharp';
 await mkdir('dist-mobile',{recursive:true});
@@ -30,4 +31,34 @@ const splashIcon=await sharp(Buffer.from(svg)).resize(420,420).png().toBuffer();
 const splash=await sharp({create:{width:2732,height:2732,channels:3,background:'#080e18'}}).composite([{input:splashIcon,gravity:'centre'}]).png().toBuffer();
 for(const name of ['splash-2732x2732.png','splash-2732x2732-1.png','splash-2732x2732-2.png'])await writeFile('ios/App/App/Assets.xcassets/Splash.imageset/'+name,splash);
 await cp('mobile/assets/AppIcon.png','ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png');
+if(existsSync('android/app/src/main/res')){
+ const res='android/app/src/main/res';
+ const launchers={mdpi:48,hdpi:72,xhdpi:96,xxhdpi:144,xxxhdpi:192};
+ const foregrounds={mdpi:108,hdpi:162,xhdpi:216,xxhdpi:324,xxxhdpi:432};
+ for(const [density,size] of Object.entries(launchers)){
+  const dir=`${res}/mipmap-${density}`;
+  await mkdir(dir,{recursive:true});
+  const icon=await sharp(Buffer.from(svg)).resize(size,size).png().toBuffer();
+  await writeFile(`${dir}/ic_launcher.png`,icon);
+  await writeFile(`${dir}/ic_launcher_round.png`,icon);
+ }
+ for(const [density,size] of Object.entries(foregrounds)){
+  const mark=Math.round(size*0.62);
+  const glyph=await sharp(Buffer.from(svg)).resize(mark,mark).png().toBuffer();
+  const plate=await sharp({create:{width:size,height:size,channels:4,background:'#080e18'}}).composite([{input:glyph,gravity:'centre'}]).png().toBuffer();
+  await writeFile(`${res}/mipmap-${density}/ic_launcher_foreground.png`,plate);
+ }
+ const splashes={
+  'drawable/splash.png':[480,320],
+  'drawable-port-mdpi/splash.png':[320,480],'drawable-port-hdpi/splash.png':[480,800],'drawable-port-xhdpi/splash.png':[720,1280],'drawable-port-xxhdpi/splash.png':[960,1600],'drawable-port-xxxhdpi/splash.png':[1280,1920],
+  'drawable-land-mdpi/splash.png':[480,320],'drawable-land-hdpi/splash.png':[800,480],'drawable-land-xhdpi/splash.png':[1280,720],'drawable-land-xxhdpi/splash.png':[1600,960],'drawable-land-xxxhdpi/splash.png':[1920,1280]
+ };
+ for(const [name,[width,height]] of Object.entries(splashes)){
+  const mark=Math.round(Math.min(width,height)*0.36);
+  const glyph=await sharp(Buffer.from(svg)).resize(mark,mark).png().toBuffer();
+  const image=await sharp({create:{width,height,channels:3,background:'#080e18'}}).composite([{input:glyph,gravity:'centre'}]).png().toBuffer();
+  await mkdir(`${res}/${name.slice(0,name.lastIndexOf('/'))}`,{recursive:true});
+  await writeFile(`${res}/${name}`,image);
+ }
+}
 console.log('Bundled CrimeWatch: local UI, local map libraries, HTTPS data transport, saved reports.');

@@ -1,0 +1,10 @@
+{
+  "keyId": "APPLE_KEY_ID",
+  "teamId": "APPLE_TEAM_ID",
+  "keyPath": "/home1/crimewatch/alerts-service/AuthKey.p8",
+  "fcm": {
+    "enabled": false,
+    "projectId": "your-firebase-project-id",
+    "serviceAccountPath": "/home1/crimewatch/alerts-service/firebase-service-account.json"
+  }
+}

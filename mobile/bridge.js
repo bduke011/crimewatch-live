@@ -3,8 +3,46 @@ import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Share } from '@capacitor/share';
 import { Browser } from '@capacitor/browser';
+import { App } from '@capacitor/app';
 import { apiURL, normalizeSaved, toggleSaved, shareText } from './data.mjs';
 import { initAlerts, syncAlerts, refreshWatched } from './alerts.js';
+import { applyAndroidPhrases, backAction, insetFallback, shareUnavailableMessage } from './platform.mjs';
+
+const platform = Capacitor.getPlatform();
+if (platform === 'android') {
+ document.documentElement.classList.add('android-app');
+ App.addListener('backButton', ({canGoBack}) => {
+  const dialog = document.querySelector('dialog[open]');
+  const popup = !!document.querySelector('.leaflet-popup');
+  const action = backAction({dialogOpen: !!dialog, popupOpen: popup, canGoBack});
+  if (action === 'close-dialog') { dialog.close(); return; }
+  if (action === 'close-popup') {
+   try { if (typeof state !== 'undefined' && state.map) state.map.closePopup(); } catch { /* pages without the incident map have no state */ }
+   document.querySelector('.leaflet-popup-close-button')?.click();
+   return;
+  }
+  if (action === 'history') { window.history.back(); return; }
+  App.exitApp();
+ });
+ const readEnv = side => {
+  const probe = document.createElement('div');
+  probe.style.cssText = `position:absolute;visibility:hidden;padding-${side.endsWith('bottom')?'bottom':'top'}:env(${side})`;
+  document.documentElement.append(probe);
+  const value = parseFloat(getComputedStyle(probe).getPropertyValue(side.endsWith('bottom')?'padding-bottom':'padding-top')) || 0;
+  probe.remove();
+  return value;
+ };
+ const refreshInsets = () => {
+  const style = getComputedStyle(document.documentElement);
+  const top = Math.max(parseFloat(style.getPropertyValue('--safe-area-inset-top')) || 0, readEnv('safe-area-inset-top'));
+  const bottom = Math.max(parseFloat(style.getPropertyValue('--safe-area-inset-bottom')) || 0, readEnv('safe-area-inset-bottom'));
+  const fallback = insetFallback(top, bottom);
+  if (!fallback) return;
+  document.documentElement.style.setProperty('--safe-area-inset-top', fallback.top);
+  document.documentElement.style.setProperty('--safe-area-inset-bottom', fallback.bottom);
+ };
+ document.addEventListener('DOMContentLoaded', () => { for (const delay of [600, 1600]) setTimeout(refreshInsets, delay); });
+}
 
 // Run before the bundled website scripts. PHP stays on the HTTPS server.
 const originalFetch = window.fetch.bind(window);
@@ -14,7 +52,7 @@ let saved = [], selected;
 const ready = Preferences.get({key:'crimewatch.saved'}).then(({value})=>{try{saved=normalizeSaved(JSON.parse(value||'[]'));}catch{saved=[];}});
 let statusTimer;
 function announce(message){const el=document.getElementById('mobileStatus');if(el){clearTimeout(statusTimer);el.textContent=message;statusTimer=setTimeout(()=>el.textContent='',4500);}}
-async function share(record){try{await Share.share({title:'CrimeWatch reported incident',text:shareText(record),dialogTitle:'Share report'});}catch(e){if(!/cancel|dismiss/i.test(String(e)))announce('Sharing is unavailable. Try again from your iPhone.');}}
+async function share(record){try{await Share.share({title:'CrimeWatch reported incident',text:shareText(record),dialogTitle:'Share report'});}catch(e){if(!/cancel|dismiss/i.test(String(e)))announce(shareUnavailableMessage(platform));}}
 function renderSaved(){
  const list=document.getElementById('savedList');if(!list)return;
  list.innerHTML=saved.length?saved.map(r=>`<article class="saved-card"><span class="mobile-eyebrow">SAVED ${esc(new Date(r.savedAt).toLocaleDateString())}</span><h2>${esc(r.offense)}</h2><p>${esc(r.date)} · ${esc(r.agencyLabel)}</p><p>${esc(r.location)}</p><p class="saved-context">${r.refreshedAt?'Refreshed from the archive.':'Saved copy; the source may have changed.'} A report does not establish guilt.</p><div class="saved-actions"><button data-saved-share="${esc(r.id)}">Share</button><button data-saved-remove="${esc(r.id)}">Remove</button></div></article>`).join(''):'<div class="saved-empty"><span aria-hidden="true">☆</span><h2>Keep a report handy</h2><p>Open an incident and tap Save report. Your saved copies stay on this device and are available offline.</p><a href="index.html">Explore incidents →</a></div>';
@@ -31,6 +69,7 @@ document.addEventListener('crimewatch:detail',async event=>{
 document.addEventListener('DOMContentLoaded',async()=>{
  document.body.classList.add('mobile-app');
  const page=location.pathname.split('/').pop()||'index.html';
+ if(platform==='android'&&(page==='settings.html'||page==='privacy.html')){const main=document.querySelector('main');if(main)main.innerHTML=applyAndroidPhrases(main.innerHTML);}
  const tabs=[['index.html','◎','Explore'],['jail.html','▤','Bookings'],['fbi.html','▥','FBI data'],['saved.html','☆','Saved'],['settings.html','⚙','Settings']];
  const nav=document.createElement('nav');nav.className='mobile-tabs';nav.setAttribute('aria-label','App navigation');
  nav.innerHTML=tabs.map(([url,icon,label])=>`<a href="${url}" ${page===url||page==='fbi-collections.html'&&url==='fbi.html'?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${label}</a>`).join('');document.body.append(nav);
